@@ -14,7 +14,9 @@ import type {
   UserProfile,
 } from "../types/api";
 
-const API_BASE = (import.meta.env.VITE_API_BASE_URL || "http://localhost:8000").replace(/\/$/, "");
+// Empty string uses same-origin relative URLs (Vercel Services & Vite dev proxy);
+// set VITE_API_BASE_URL when deploying frontend and backend on separate origins.
+const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? "").trim().replace(/\/$/, "");
 const TOKEN_KEY = "twiggy_genie_token";
 
 export function getStoredToken(): string | null {

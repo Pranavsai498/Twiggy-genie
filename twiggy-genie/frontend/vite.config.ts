@@ -6,5 +6,11 @@ export default defineConfig({
   server: {
     port: 5173,
     host: "localhost",
+    proxy: {
+      "/api": "http://127.0.0.1:8000",
+      "/health": "http://127.0.0.1:8000",
+      "/mcp": "http://127.0.0.1:8000",
+      "/.well-known": "http://127.0.0.1:8000",
+    },
   },
 });

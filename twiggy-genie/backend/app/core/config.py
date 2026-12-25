@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from functools import lru_cache
+import os
 from pathlib import Path
 
 from pydantic import Field, model_validator
@@ -52,6 +53,8 @@ class Settings(BaseSettings):
     mcp_internal_url: str = "http://127.0.0.1:8000/mcp"
     mcp_allowed_hosts: str = "127.0.0.1:*,localhost:*,[::1]:*"
     mcp_allowed_origins: str = "http://127.0.0.1:*,http://localhost:*,http://[::1]:*"
+    # None = auto (True on Vercel serverless functions, False locally for stateful sessions).
+    mcp_stateless_http: bool | None = None
 
     # Commerce & safety rules
     delivery_avg_speed_kmh: float = Field(default=25.0, gt=0)
@@ -102,16 +105,59 @@ class Settings(BaseSettings):
         return self
 
     @property
+    def is_vercel(self) -> bool:
+        return bool(os.getenv("VERCEL", "").strip())
+
+    def _vercel_hosts(self) -> list[str]:
+        hosts: list[str] = []
+        for var in ("VERCEL_PROJECT_PRODUCTION_URL", "VERCEL_BRANCH_URL", "VERCEL_URL"):
+            raw = os.getenv(var, "").strip()
+            if raw:
+                host = raw.replace("https://", "").replace("http://", "").split("/", 1)[0]
+                if host and host not in hosts:
+                    hosts.append(host)
+        return hosts
+
+    @property
     def cors_origin_list(self) -> list[str]:
-        return _split_csv(self.cors_origins)
+        origins = _split_csv(self.cors_origins)
+        for host in self._vercel_hosts():
+            origin = f"https://{host}"
+            if origin not in origins:
+                origins.append(origin)
+        return origins
+
+    @property
+    def effective_mcp_public_url(self) -> str:
+        # On Vercel, avoid advertising localhost:8000 unless MCP_PUBLIC_URL was explicitly set to a public URL.
+        if self.is_vercel and self.mcp_public_url.startswith("http://127.0.0.1:8000"):
+            vhosts = self._vercel_hosts()
+            if vhosts:
+                return f"https://{vhosts[0]}/mcp"
+        return self.mcp_public_url
+
+    @property
+    def effective_mcp_stateless_http(self) -> bool:
+        if self.mcp_stateless_http is not None:
+            return bool(self.mcp_stateless_http)
+        return self.is_vercel
 
     @property
     def mcp_allowed_host_list(self) -> list[str]:
-        return _split_csv(self.mcp_allowed_hosts)
+        hosts = _split_csv(self.mcp_allowed_hosts)
+        for host in self._vercel_hosts():
+            if host not in hosts:
+                hosts.append(host)
+        return hosts
 
     @property
     def mcp_allowed_origin_list(self) -> list[str]:
-        return _split_csv(self.mcp_allowed_origins)
+        origins = _split_csv(self.mcp_allowed_origins)
+        for host in self._vercel_hosts():
+            origin = f"https://{host}"
+            if origin not in origins:
+                origins.append(origin)
+        return origins
 
     @property
     def is_production(self) -> bool:

@@ -13,6 +13,7 @@ from app.agent.orchestrator import (
     stream_agent_turn,
 )
 from app.api.deps import AuthenticatedContext, get_auth_context
+from app.core.config import get_settings
 from app.db.base import ensure_utc
 from app.db.session import get_db
 from app.schemas.commerce import AgentMessageSchema, AgentSessionSchema, ChatRequest
@@ -32,8 +33,13 @@ async def chat_stream_endpoint(
     if payload.session_id:
         get_or_create_session(db, ctx.user.id, payload.session_id)
 
-    # Optional ASGI test transport hook (None in normal HTTP production runs).
+    # Optional ASGI test transport hook; on Vercel serverless (no localhost TCP listener),
+    # invoke the exact same mounted `/mcp` ASGI app in-process with identical JWT + security middleware.
     mcp_transport = getattr(request.app.state, "mcp_http_transport", None)
+    if mcp_transport is None and get_settings().is_vercel:
+        import httpx2
+
+        mcp_transport = httpx2.ASGITransport(app=request.app)
     generator = stream_agent_turn(
         user_id=ctx.user.id,
         bearer_token=ctx.raw_token,

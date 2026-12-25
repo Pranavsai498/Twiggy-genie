@@ -60,7 +60,7 @@ class TwiggyJWTVerifier(TokenVerifier):
             subject=payload.user_id,
             scopes=list(payload.scopes),
             expires_at=int(payload.expires_at.timestamp()),
-            resource=settings.mcp_public_url,
+            resource=settings.effective_mcp_public_url,
             claims={"sub": payload.user_id, "eval": payload.is_eval, "jti": payload.jti},
         )
 
@@ -106,8 +106,8 @@ def build_mcp_server() -> MCPServer:
         version="1.0.0",
         token_verifier=TwiggyJWTVerifier(),
         auth=AuthSettings(
-            issuer_url=AnyHttpUrl(settings.mcp_public_url.rsplit("/mcp", 1)[0] or "http://127.0.0.1:8000"),
-            resource_server_url=AnyHttpUrl(settings.mcp_public_url),
+            issuer_url=AnyHttpUrl(settings.effective_mcp_public_url.rsplit("/mcp", 1)[0] or "http://127.0.0.1:8000"),
+            resource_server_url=AnyHttpUrl(settings.effective_mcp_public_url),
             required_scopes=["twiggy:access"],
             scopes_supported=["twiggy:access"],
             # JWT audience is validated strictly in decode_access_token() so local/proxy host aliases stay usable.
@@ -291,10 +291,11 @@ def build_transport_security() -> TransportSecuritySettings:
 
 def create_mcp_asgi_app() -> tuple[MCPServer, Starlette]:
     """Create a fresh MCPServer and mounted Streamable HTTP ASGI app."""
+    settings = get_settings()
     server = build_mcp_server()
     asgi_app: Starlette = server.streamable_http_app(
         streamable_http_path="/mcp",
-        stateless_http=False,
+        stateless_http=settings.effective_mcp_stateless_http,
         transport_security=build_transport_security(),
     )
     return server, asgi_app
