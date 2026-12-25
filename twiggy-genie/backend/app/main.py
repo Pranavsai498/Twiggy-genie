@@ -33,11 +33,11 @@ def create_app() -> FastAPI:
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         configure_logging("DEBUG" if settings.debug else "INFO")
 
-        # Local SQLite convenience only; production relies on explicit `alembic upgrade head`.
+        # Local/dev/test convenience only; production relies on explicit `alembic upgrade head` & `app.db.seed`.
         if not settings.is_production:
             Base.metadata.create_all(bind=get_engine())
-        with session_scope() as db:
-            seed_database(db)
+            with session_scope() as db:
+                seed_database(db)
 
         # Start official MCP Streamable HTTP session manager inside FastAPI lifespan.
         async with mcp_server.session_manager.run():
