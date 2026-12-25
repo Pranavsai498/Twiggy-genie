@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "twiggy-genie": {
+      "transport": "streamable-http",
+      "url": "http://127.0.0.1:8000/mcp",
+      "headers": {
+        "Authorization": "Bearer <REPLACE_WITH_TOKEN_FROM_POST_API_EVAL_TOKEN>"
+      }
+    }
+  }
+}
